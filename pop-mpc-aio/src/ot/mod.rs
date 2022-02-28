@@ -139,7 +139,7 @@ mod tests {
     use pop_mpc_core::ot::{ChaChaAesOtReceiver, ChaChaAesOtSender};
     use tokio::net::UnixStream;
 
-    async fn accept_connection(stream: UnixStream) {
+    async fn ot_receive(stream: UnixStream) {
         let addr = stream.local_addr().unwrap();
 
         println!("Trying to connect: {:?}", &addr);
@@ -159,7 +159,7 @@ mod tests {
         println!("Received: {:?}", values);
     }
 
-    async fn open_connection(stream: UnixStream) {
+    async fn ot_send(stream: UnixStream) {
         let addr = stream.local_addr().unwrap();
 
         println!("Trying to connect: {:?}", &addr);
@@ -188,12 +188,12 @@ mod tests {
     async fn test_async_ot() {
         let (unix_s, unix_r) = UnixStream::pair().unwrap();
 
-        let ws_s = accept_connection(unix_s);
-        let ws_r = open_connection(unix_r);
+        let send = ot_send(unix_s);
+        let receive = ot_receive(unix_r);
 
         let _ = tokio::join!(
-            tokio::spawn(async move { ws_s.await }),
-            tokio::spawn(async move { ws_r.await })
+            tokio::spawn(async move { send.await }),
+            tokio::spawn(async move { receive.await })
         );
     }
 }
