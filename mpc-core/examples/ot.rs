@@ -2,12 +2,8 @@
 // In practical situations data would be communicated over a channel such as TCP.
 // For simplicity, this example shows how to use OT components in memory.
 
-use aes::cipher::{generic_array::GenericArray, NewBlockCipher};
-use aes::Aes128;
 use mpc_core::block::Block;
-use mpc_core::ot::{OtReceiveCore, OtReceiverCore, OtSendCore, OtSenderCore};
-use rand::SeedableRng;
-use rand_chacha::ChaCha12Rng;
+use mpc_core::ot::{ReceiveCore, ReceiverCore, SendCore, SenderCore};
 
 pub fn main() {
     // Receiver choice bits
@@ -29,32 +25,16 @@ pub fn main() {
 
     println!("Sender inputs: {:?}", &inputs);
 
-    // Setup RNGs and Ciphers for both sender and receiver
-    let s_rng = ChaCha12Rng::from_entropy();
-    let s_cipher = Aes128::new(GenericArray::from_slice(&[0u8; 16]));
-    let r_rng = ChaCha12Rng::from_entropy();
-    let r_cipher = Aes128::new(GenericArray::from_slice(&[0u8; 16]));
-
     // First the receiver creates a setup message and passes it to sender
-    let mut receiver = OtReceiverCore::new(r_rng, r_cipher);
-    let base_sender_setup = receiver.base_setup().unwrap();
+    let mut sender = SenderCore::default();
+    let setup = sender.setup();
 
     // Sender takes receiver's setup and creates its own setup message
-    let mut sender = OtSenderCore::new(s_rng, s_cipher);
-    let base_receiver_setup = sender.base_setup(base_sender_setup).unwrap();
-
-    // Now the receiver generates some seeds from sender's setup and uses OT to transfer them
-    let base_payload = receiver.base_send(base_receiver_setup).unwrap();
-    sender.base_receive(base_payload).unwrap();
-
-    // Receiver generates OT extension setup and passes it to sender
-    let receiver_setup = receiver.extension_setup(&choice).unwrap();
-
-    // Sender takes receiver's setup and runs its own extension setup
-    sender.extension_setup(receiver_setup).unwrap();
+    let mut receiver = ReceiverCore::default();
+    let setup = receiver.setup(&choice, setup).unwrap();
 
     // Finally, sender encrypts their inputs and sends them to receiver
-    let payload = sender.send(&inputs).unwrap();
+    let payload = sender.send(&inputs, setup).unwrap();
 
     // Receiver takes the encrypted inputs and is able to decrypt according to their choice bits
     let received = receiver.receive(&choice, payload).unwrap();
